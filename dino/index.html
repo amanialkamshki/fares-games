@@ -1,0 +1,617 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>تي ريكس الأخضر</title>
+<meta name="description" content="لعبة ديناصورات صممها المطور فارس الدباني، عمره 7 سنوات. اضغط ليقفز الديناصور واجمع البيض!">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;700;800&display=swap">
+<style>
+/* Layout: a score bar above one wide playfield, a progress hint below. Bright cartoon world that changes color with each dinosaur, single look by choice. */
+:root {
+  --sky: #bfe8ff;
+  --sky-low: #e4f5ff;
+  --sky2: #ffc98f;
+  --sky2-low: #fff0dc;
+  --sky3: #a894e8;
+  --sky3-low: #ead9ff;
+  --sun: #ffd84d;
+  --hill: #94d27c;
+  --hill2: #c7d467;
+  --hill3: #7fbf9a;
+  --sand: #ecce90;
+  --sand-dark: #c9a45f;
+  --dino: #3fa34d;
+  --dino-dark: #2b7a38;
+  --dino-belly: #b3e39b;
+  --spino: #e8833a;
+  --spino-dark: #b85a1d;
+  --spino-belly: #ffd9a3;
+  --sail: #d9473b;
+  --trike: #8e5fd1;
+  --trike-dark: #6238a3;
+  --trike-belly: #d9c2ff;
+  --beak: #e8c56a;
+  --gold: #ffc928;
+  --gold-dark: #c98a00;
+  --hurt: #e8734a;
+  --mouth: #8c2f3a;
+  --egg: #fff4dc;
+  --egg-spot: #e9a23b;
+  --rock: #959aa3;
+  --rock-dark: #5f646c;
+  --ink: #1f3b2a;
+  --panel: #ffffff;
+  --font: "Baloo Bhaijaan 2", "Segoe UI", Tahoma, system-ui, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--sky-low);
+  color: var(--ink);
+  font-family: var(--font);
+  padding-block: 12px 20px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  -webkit-tap-highlight-color: transparent;
+}
+.app { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.bar h1 { margin: 0; font-size: clamp(1.5rem, 5.5vw, 2.1rem); font-weight: 800; line-height: 1.1; flex: 1 1 auto; min-width: 0; }
+.pill { background: var(--panel); border: 3px solid var(--ink); border-radius: 999px; padding: 2px 16px; font-size: 1.15rem; font-weight: 700; display: flex; gap: 8px; align-items: baseline; }
+.pill b { font-size: 1.5rem; font-variant-numeric: tabular-nums; min-width: 1.2ch; text-align: center; }
+.pill b.name { font-size: 1.15rem; min-width: 0; }
+.pill.score { background: var(--sun); }
+.again { font: inherit; font-weight: 700; font-size: 1.05rem; background: var(--panel); color: var(--ink); border: 3px solid var(--ink); border-radius: 999px; padding: 2px 16px; cursor: pointer; }
+.again:hover { background: var(--sky); }
+.again:focus-visible { outline: 4px solid var(--dino); outline-offset: 2px; }
+.stage { position: relative; border: 4px solid var(--ink); border-radius: 20px; overflow: hidden; background: var(--sky); touch-action: manipulation; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.stage canvas { display: block; width: 100%; aspect-ratio: 8 / 5; }
+.overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; pointer-events: none; padding: 16px; }
+.overlay[hidden] { display: none; }
+.overlay .big { background: var(--panel); border: 3px solid var(--ink); border-radius: 18px; padding: 6px 22px; font-size: clamp(1.3rem, 5vw, 2rem); font-weight: 800; }
+.overlay .small { background: var(--panel); border: 3px solid var(--ink); border-radius: 14px; padding: 2px 16px; font-size: clamp(1rem, 3.4vw, 1.25rem); font-weight: 500; }
+.hints { display: flex; flex-direction: column; gap: 2px; }
+.hint { margin: 0; text-align: center; font-size: 1.1rem; font-weight: 500; text-wrap: balance; }
+.hint.next { font-weight: 800; }
+.credit { margin: 4px auto 0; padding: 4px 18px; background: var(--sun); border: 3px solid var(--ink); border-radius: 999px; font-size: 1.15rem; font-weight: 800; text-align: center; text-wrap: balance; }
+.overlay .credit { margin: 0; font-size: clamp(1rem, 3.4vw, 1.2rem); }
+</style>
+<style>html,body{margin:0}</style>
+</head>
+<body>
+<main class="app" dir="rtl" lang="ar">
+  <header class="bar">
+    <h1>تي ريكس الأخضر</h1>
+    <div class="pill score" aria-live="polite"><span>النقاط</span><b id="score">0</b></div>
+    <div class="pill"><span>الأفضل</span><b id="best">0</b></div>
+    <div class="pill"><span>الديناصور</span><b class="name" id="dname">تي ريكس</b></div>
+    <button class="again" id="again" type="button">من جديد</button>
+  </header>
+  <div class="stage" id="stage">
+    <canvas id="c" aria-label="لعبة ديناصور: اضغط ليقفز"></canvas>
+    <div class="overlay" id="overlay">
+      <div class="big">اضغط على الشاشة لتبدأ</div>
+      <div class="small">اضغط مرة ثانية ليقفز</div>
+      <div class="credit">من تصميم المطوّر فارس الدباني، 7 سنوات</div>
+    </div>
+  </div>
+  <div class="hints">
+    <p class="hint">اجمع البيض لتكبر. البيض الذهبي بثلاث نقاط، والصخور الكبيرة تحتاج قفزة كاملة!</p>
+    <p class="hint next" id="next"></p>
+    <p class="credit">لعبة صمّمها المطوّر فارس الدباني، عمره 7 سنوات</p>
+  </div>
+</main>
+
+<script>
+(function () {
+  var W = 800, H = 500, GROUND = 400;
+  var canvas = document.getElementById('c');
+  var ctx = canvas.getContext('2d');
+  var stage = document.getElementById('stage');
+  var overlay = document.getElementById('overlay');
+  var scoreEl = document.getElementById('score');
+  var bestEl = document.getElementById('best');
+  var nameEl = document.getElementById('dname');
+  var nextEl = document.getElementById('next');
+  var css = getComputedStyle(document.documentElement);
+  function C(n) { return css.getPropertyValue(n).trim(); }
+  var FONT = C('--font');
+
+  /* ---------- the three dinosaurs ---------- */
+  var STAGES = [
+    { name: 'تي ريكس', at: 0, speed: 1, magnet: 0, sunY: 85,
+      v: { body: '--dino', dark: '--dino-dark', belly: '--dino-belly', sky: '--sky', skyLow: '--sky-low', hill: '--hill', sun: '--sun' } },
+    { name: 'سبينوصور', at: 10, speed: 1.15, magnet: 110, sunY: 125,
+      v: { body: '--spino', dark: '--spino-dark', belly: '--spino-belly', sky: '--sky2', skyLow: '--sky2-low', hill: '--hill2', sun: '--sun' } },
+    { name: 'ترايسيراتوبس', at: 20, speed: 1.3, magnet: 170, sunY: 80,
+      v: { body: '--trike', dark: '--trike-dark', belly: '--trike-belly', sky: '--sky3', skyLow: '--sky3-low', hill: '--hill3', sun: '--egg' } }
+  ];
+  STAGES.forEach(function (s) { s.c = {}; for (var k in s.v) s.c[k] = C(s.v[k]); });
+  function stageFor(p) { return p >= 20 ? 2 : (p >= 10 ? 1 : 0); }
+
+  var COL = {
+    hurt: C('--hurt'), mouth: C('--mouth'), egg: C('--egg'), spot: C('--egg-spot'),
+    rock: C('--rock'), rockDark: C('--rock-dark'), ink: C('--ink'), sand: C('--sand'),
+    sandDark: C('--sand-dark'), gold: C('--gold'), goldDark: C('--gold-dark'),
+    sail: C('--sail'), beak: C('--beak')
+  };
+
+  var state = 'ready';
+  var score = 0, best = 0, peak = 0;
+  var stageIdx = 0, prevIdx = 0, skyFade = 1;
+  var sc = 1, scT = 1;
+  var banner = null;
+  var scroll = 0, speed = 140, playTime = 0, clock = 0;
+  var dino = { x: 130, y: GROUND, vy: 0 };
+  var legPhase = 0, mouthT = 0, inv = 0;
+  var objs = [], texts = [];
+  var travelled = 0, nextGap = 500;
+  var clouds = [{ x: 120, y: 70, s: 1 }, { x: 420, y: 110, s: 0.8 }, { x: 700, y: 60, s: 1.2 }];
+  var GRAV = 1900, JUMP = 780;
+
+  try { best = parseInt(localStorage.getItem('trex-best') || '0', 10) || 0; } catch (e) {}
+  bestEl.textContent = best;
+
+  /* ---------- sound ---------- */
+  var ac = null;
+  function tone(f, d, type, v, f2, delay) {
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      var t = ac.currentTime + (delay || 0), o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.setValueAtTime(f, t);
+      if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+      g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+      o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + d);
+    } catch (e) {}
+  }
+
+  /* ---------- sizing ---------- */
+  function resize() {
+    var cssW = stage.clientWidth - 8;
+    if (cssW < 50) cssW = 50;
+    var dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssW * dpr * H / W);
+    var k = canvas.width / W;
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  /* ---------- score and progress ---------- */
+  function needText(n) {
+    if (n === 1) return 'باقي نقطة واحدة ويتحول الديناصور!';
+    if (n === 2) return 'باقي نقطتان ويتحول الديناصور!';
+    return 'باقي ' + n + ' نقاط ويتحول الديناصور';
+  }
+  function updateHud() {
+    scoreEl.textContent = score;
+    nameEl.textContent = STAGES[stageIdx].name;
+    if (stageIdx < STAGES.length - 1) {
+      nextEl.textContent = needText(STAGES[stageIdx + 1].at - score);
+    } else {
+      nextEl.textContent = 'وصلت لأقوى ديناصور! اجمع أكثر نقاط ممكنة';
+    }
+  }
+  function evolve(to) {
+    prevIdx = stageIdx; stageIdx = to; skyFade = 0;
+    if (to < prevIdx) {
+      sc = 1; scT = 1;
+      banner = { txt: 'رجع ' + STAGES[to].name + ' صغير', t: 2.4 };
+      tone(330, 0.2, 'triangle', 0.12, 220);
+      tone(220, 0.3, 'triangle', 0.12, 150, 0.2);
+      return;
+    }
+    banner = { txt: 'تحوّل إلى ' + STAGES[to].name + '!', t: 2.4 };
+    tone(440, 0.14, 'triangle', 0.12, 660);
+    tone(660, 0.14, 'triangle', 0.12, 880, 0.14);
+    tone(880, 0.3, 'triangle', 0.12, 1320, 0.28);
+  }
+  function setScore(v) {
+    score = Math.max(0, v);
+    if (score > peak) peak = score;
+    if (score > best) {
+      best = score; bestEl.textContent = best;
+      try { localStorage.setItem('trex-best', String(best)); } catch (e) {}
+    }
+    var s = stageFor(score);
+    if (s !== stageIdx) evolve(s);
+    updateHud();
+  }
+
+  /* ---------- game flow ---------- */
+  function reset() {
+    objs = []; texts = [];
+    travelled = 0; nextGap = 500; playTime = 0; inv = 0; mouthT = 0;
+    dino.y = GROUND; dino.vy = 0;
+    score = 0; peak = 0; sc = 1; scT = 1; banner = null;
+    stageIdx = stageFor(0); prevIdx = stageIdx; skyFade = 1;
+    updateHud();
+  }
+  function start() {
+    reset();
+    state = 'playing';
+    overlay.hidden = true;
+  }
+  function jump() {
+    if (state !== 'playing') { start(); return; }
+    if (dino.y >= GROUND - 1) {
+      dino.vy = -JUMP;
+      tone(320, 0.14, 'square', 0.05, 540);
+    }
+  }
+  stage.addEventListener('pointerdown', function (e) { e.preventDefault(); jump(); });
+  window.addEventListener('keydown', function (e) {
+    if (e.code === 'Space' || e.code === 'ArrowUp') { e.preventDefault(); jump(); }
+  });
+  document.getElementById('again').addEventListener('click', function () {
+    reset(); state = 'ready'; overlay.hidden = false; speed = 140;
+  });
+  reset();
+
+  function spawn() {
+    var r = Math.random();
+    var x = W + 60;
+    if (r < 0.26) {
+      objs.push({ t: 'rock', k: 1, x: x });
+    } else if (r < 0.40) {
+      objs.push({ t: 'rock', k: 1.55, x: x });
+      objs.push({ t: 'egg', x: x, y: GROUND - 140 });
+    } else if (r < 0.58) {
+      objs.push({ t: 'egg', x: x, y: GROUND - 120 });
+      objs.push({ t: 'egg', x: x + 55, y: GROUND - 170 });
+      objs.push({ t: 'egg', x: x + 110, y: GROUND - 120 });
+    } else if (r < 0.72) {
+      objs.push({ t: 'egg', x: x, y: GROUND - 24 });
+    } else if (r < 0.86) {
+      objs.push({ t: 'egg', x: x, y: GROUND - 130 });
+    } else {
+      objs.push({ t: 'egg', gold: true, x: x, y: GROUND - 110 });
+    }
+  }
+
+  function hit(a, b) {
+    return a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
+  }
+
+  function update(dt) {
+    clock += dt;
+    var st = STAGES[stageIdx];
+    var target = state === 'playing' ? Math.min(290 + playTime * 5, 400) * st.speed : 140;
+    speed += (target - speed) * Math.min(1, dt * 3);
+    scroll += speed * dt;
+    legPhase += dt * speed / 20;
+    sc += (scT - sc) * Math.min(1, dt * 6);
+    if (skyFade < 1) skyFade = Math.min(1, skyFade + dt / 1.2);
+    if (banner) { banner.t -= dt; if (banner.t <= 0) banner = null; }
+    for (var i = 0; i < clouds.length; i++) {
+      var c = clouds[i];
+      c.x -= speed * 0.08 * dt;
+      if (c.x < -120) c.x = W + 120;
+    }
+    if (mouthT > 0) mouthT -= dt;
+    if (state !== 'playing') return;
+
+    playTime += dt;
+    if (inv > 0) inv -= dt;
+
+    if (dino.y < GROUND || dino.vy < 0) {
+      dino.vy += GRAV * dt;
+      dino.y += dino.vy * dt;
+      if (dino.y >= GROUND) { dino.y = GROUND; dino.vy = 0; }
+    }
+
+    travelled += speed * dt;
+    if (travelled >= nextGap) {
+      spawn();
+      travelled = 0;
+      nextGap = 420 + Math.random() * 260 + speed * 0.25;
+    }
+
+    var k = sc;
+    var me = { l: dino.x - 26 * k, r: dino.x + 38 * k + (stageIdx === 1 ? 14 * k : 0), t: dino.y - 96 * k, b: dino.y - 8 };
+    var mx = dino.x + 55 * k, my = dino.y - 100 * k;
+    for (var j = objs.length - 1; j >= 0; j--) {
+      var o = objs[j];
+      o.x -= speed * dt;
+      if (o.x < -140) { objs.splice(j, 1); continue; }
+      if (o.t === 'egg') {
+        if (st.magnet > 0) {
+          var dx = mx - o.x, dy = my - o.y, d = Math.sqrt(dx * dx + dy * dy);
+          if (d < st.magnet && d > 1) { o.x += dx / d * 300 * dt; o.y += dy / d * 300 * dt; }
+        }
+        var hw = o.gold ? 23 : 19, hh = o.gold ? 29 : 25;
+        var eb = { l: o.x - hw, r: o.x + hw, t: o.y - hh, b: o.y + hh };
+        if (hit(me, eb)) {
+          objs.splice(j, 1);
+          mouthT = 0.3;
+          if (o.gold) {
+            scT = Math.min(1.5, scT + 0.08);
+            texts.push({ x: o.x, y: o.y - 24, life: 1.1, txt: '+3', col: COL.goldDark });
+            tone(784, 0.12, 'triangle', 0.14, 988);
+            tone(988, 0.12, 'triangle', 0.14, 1318, 0.1);
+            tone(1318, 0.25, 'triangle', 0.14, 1760, 0.2);
+            setScore(score + 3);
+          } else {
+            scT = Math.min(1.5, scT + 0.03);
+            texts.push({ x: o.x, y: o.y - 20, life: 0.9, txt: '+1', col: STAGES[stageIdx].c.dark });
+            tone(660, 0.16, 'triangle', 0.14, 1000);
+            setScore(score + 1);
+          }
+        }
+      } else if (o.t === 'rock' && !o.hit) {
+        var rb = { l: o.x - 22 * o.k, r: o.x + 22 * o.k, t: GROUND - 40 * o.k, b: GROUND };
+        if (hit(me, rb)) {
+          o.hit = true;
+          inv = 0.9;
+          texts.push({ x: dino.x, y: dino.y - 150 * sc, life: 0.9, txt: '-1', col: COL.hurt });
+          tone(170, 0.28, 'sawtooth', 0.1, 70);
+          setScore(score - 1);
+        }
+      }
+    }
+    for (var q = texts.length - 1; q >= 0; q--) {
+      texts[q].life -= dt;
+      texts[q].y -= 50 * dt;
+      if (texts[q].life <= 0) texts.splice(q, 1);
+    }
+  }
+
+  /* ---------- drawing ---------- */
+  function mod(v, m) { return ((v % m) + m) % m; }
+
+  function paintSky(idx, alpha) {
+    var s = STAGES[idx].c;
+    var g = ctx.createLinearGradient(0, 0, 0, GROUND);
+    g.addColorStop(0, s.sky); g.addColorStop(1, s.skyLow);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, GROUND);
+    ctx.fillStyle = s.sun; ctx.beginPath(); ctx.arc(690, STAGES[idx].sunY, 40, 0, 7); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  function drawBackground() {
+    if (skyFade < 1) paintSky(prevIdx, 1);
+    paintSky(stageIdx, skyFade);
+    for (var i = 0; i < clouds.length; i++) {
+      var c = clouds[i];
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(c.x, c.y, 46 * c.s, 20 * c.s, 0, 0, 7);
+      ctx.ellipse(c.x - 30 * c.s, c.y + 6 * c.s, 30 * c.s, 15 * c.s, 0, 0, 7);
+      ctx.ellipse(c.x + 32 * c.s, c.y + 6 * c.s, 32 * c.s, 15 * c.s, 0, 0, 7);
+      ctx.fill();
+    }
+    ctx.fillStyle = STAGES[stageIdx].c.hill;
+    ctx.beginPath(); ctx.moveTo(0, GROUND);
+    for (var x = 0; x <= W; x += 10) {
+      ctx.lineTo(x, GROUND - 55 - Math.sin((x + scroll * 0.18) / 85) * 26 - Math.sin((x + scroll * 0.18) / 37) * 6);
+    }
+    ctx.lineTo(W, GROUND); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = COL.sand; ctx.fillRect(0, GROUND, W, H - GROUND);
+    ctx.fillStyle = COL.sandDark; ctx.fillRect(0, GROUND, W, 6);
+    ctx.strokeStyle = COL.sandDark; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    for (var p = 0; p < 14; p++) {
+      var px = mod(p * 97 - scroll, W + 40) - 20;
+      var py = GROUND + 28 + (p % 4) * 18;
+      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + 14 + (p % 3) * 6, py); ctx.stroke();
+    }
+  }
+
+  function drawRock(x, k) {
+    ctx.save(); ctx.translate(x, GROUND); ctx.scale(k, k);
+    ctx.fillStyle = COL.rock; ctx.strokeStyle = COL.ink; ctx.lineWidth = 4 / k * (k > 1 ? 1.4 : 1); ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-32, 2); ctx.quadraticCurveTo(-34, -42, -2, -46); ctx.quadraticCurveTo(30, -46, 32, 2); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = COL.rockDark; ctx.lineWidth = 4 / k * (k > 1 ? 1.2 : 1); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-14, -30); ctx.quadraticCurveTo(-4, -38, 8, -34); ctx.stroke();
+    if (k > 1) {
+      ctx.beginPath(); ctx.moveTo(10, -14); ctx.lineTo(18, -24); ctx.lineTo(14, -30); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function star(x, y, r) {
+    ctx.beginPath();
+    ctx.moveTo(x, y - r); ctx.lineTo(x + r * 0.28, y - r * 0.28); ctx.lineTo(x + r, y);
+    ctx.lineTo(x + r * 0.28, y + r * 0.28); ctx.lineTo(x, y + r); ctx.lineTo(x - r * 0.28, y + r * 0.28);
+    ctx.lineTo(x - r, y); ctx.lineTo(x - r * 0.28, y - r * 0.28); ctx.closePath(); ctx.fill();
+  }
+
+  function drawEgg(x, y, gold) {
+    ctx.save(); ctx.translate(x, y);
+    if (gold) {
+      ctx.globalAlpha = 0.28 + 0.12 * Math.sin(clock * 6);
+      ctx.fillStyle = COL.gold; ctx.beginPath(); ctx.arc(0, 0, 40, 0, 7); ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.scale(1.25, 1.25);
+    }
+    ctx.fillStyle = gold ? COL.gold : COL.egg; ctx.strokeStyle = COL.ink; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.ellipse(0, 0, 18, 24, 0, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = gold ? COL.goldDark : COL.spot;
+    ctx.beginPath(); ctx.arc(-5, -8, 5, 0, 7); ctx.arc(7, 4, 6, 0, 7); ctx.arc(-6, 12, 3.5, 0, 7); ctx.fill();
+    if (gold) {
+      ctx.fillStyle = '#ffffff';
+      ctx.globalAlpha = 0.6 + 0.4 * Math.sin(clock * 8);
+      star(-24, -20, 7);
+      ctx.globalAlpha = 0.6 + 0.4 * Math.sin(clock * 8 + 2);
+      star(24, -8, 6);
+      ctx.globalAlpha = 0.6 + 0.4 * Math.sin(clock * 8 + 4);
+      star(-18, 22, 5);
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+
+  function tri(x1, y1, x2, y2, x3, y3, col) {
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.closePath(); ctx.fill();
+  }
+
+  /* T-Rex and Spinosaurus share one toothy head, the snout length L is what changes */
+  function toothyHead(L, top, body, dark, mouth) {
+    ctx.fillStyle = COL.mouth;
+    ctx.beginPath(); ctx.moveTo(12, -104); ctx.lineTo(L, -104); ctx.lineTo(L - 4, -104 + mouth); ctx.lineTo(12, -104 + mouth * 0.3); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = dark;
+    ctx.beginPath();
+    ctx.moveTo(10, -104 + mouth * 0.3); ctx.lineTo(L - 2, -104 + mouth);
+    ctx.lineTo(L - 8, -90 + mouth); ctx.lineTo(20, -86 + mouth * 0.6); ctx.closePath(); ctx.fill();
+    for (var lx = 30; lx < L - 16; lx += 17) {
+      var ly = -104 + mouth * (0.3 + 0.7 * (lx - 10) / (L - 12));
+      tri(lx, ly, lx + 6, ly - 11, lx + 12, ly, '#ffffff');
+    }
+    ctx.fillStyle = body;
+    ctx.beginPath(); ctx.moveTo(8, -104);
+    ctx.quadraticCurveTo(8, top, 46, top);
+    ctx.quadraticCurveTo(L - 6, top + 2, L + 4, -112);
+    ctx.lineTo(L + 2, -104); ctx.closePath(); ctx.fill();
+    for (var ux = 24; ux < L - 10; ux += 15) {
+      tri(ux, -104, ux + 7, -92, ux + 14, -104, '#ffffff');
+    }
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(52, top + 17, 8, 0, 7); ctx.fill();
+    ctx.fillStyle = COL.ink; ctx.beginPath(); ctx.arc(54, top + 17, 4, 0, 7); ctx.fill();
+  }
+
+  /* Triceratops: big frill, three horns, beak */
+  function hornedHead(body, dark, belly, mouth) {
+    ctx.fillStyle = dark; ctx.beginPath(); ctx.ellipse(8, -112, 32, 42, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = belly; ctx.beginPath(); ctx.ellipse(8, -112, 21, 30, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = body; ctx.beginPath(); ctx.ellipse(22, -92, 26, 30, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = COL.mouth; ctx.beginPath(); ctx.ellipse(70, -90 + mouth * 0.6, 26, 5 + mouth * 0.5, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = dark; ctx.beginPath(); ctx.ellipse(66, -86 + mouth * 0.9, 22, 8, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = body; ctx.beginPath(); ctx.ellipse(52, -102, 40, 27, 0, 0, 7); ctx.fill();
+    tri(80, -114, 110, -98, 82, -86, COL.beak);
+    tri(30, -122, 46, -122, 70, -156, '#e6d3a8');
+    tri(44, -118, 60, -114, 96, -146, COL.egg);
+    tri(80, -112, 94, -108, 100, -130, COL.egg);
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(52, -108, 8, 0, 7); ctx.fill();
+    ctx.fillStyle = COL.ink; ctx.beginPath(); ctx.arc(54, -108, 4, 0, 7); ctx.fill();
+  }
+
+  function drawDino() {
+    var c = STAGES[stageIdx].c;
+    var air = dino.y < GROUND - 1;
+    var flash = inv > 0 && Math.floor(inv * 12) % 2 === 0;
+    var body = flash ? COL.hurt : c.body;
+    var dark = flash ? COL.hurt : c.dark;
+    var belly = flash ? COL.hurt : c.belly;
+    var mouth = mouthT > 0 ? 24 : (air ? 14 : 8 + Math.sin(legPhase * 0.5) * 3);
+    var bob = air ? 0 : Math.abs(Math.sin(legPhase)) * -3 * sc;
+    ctx.save();
+    ctx.translate(dino.x, dino.y + bob);
+    ctx.scale(sc, sc);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+
+    function leg(off, col) {
+      var dx = air ? (off > 0 ? 12 : -8) : Math.sin(legPhase + off) * 15;
+      var lift = air ? 6 : Math.max(0, Math.cos(legPhase + off)) * 9;
+      ctx.strokeStyle = col; ctx.lineWidth = 17;
+      ctx.beginPath(); ctx.moveTo(off > 0 ? 8 : -12, -38); ctx.lineTo((off > 0 ? 8 : -12) + dx, -9 - lift); ctx.stroke();
+      ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse((off > 0 ? 8 : -12) + dx + 8, -7 - lift, 15, 8, 0, 0, 7); ctx.fill();
+    }
+    leg(Math.PI, dark);
+
+    // spinosaurus sail, behind the body
+    if (stageIdx === 1) {
+      ctx.fillStyle = flash ? COL.hurt : COL.sail;
+      ctx.beginPath();
+      ctx.moveTo(-38, -84); ctx.lineTo(-40, -128); ctx.lineTo(-26, -116); ctx.lineTo(-18, -152);
+      ctx.lineTo(-6, -122); ctx.lineTo(4, -154); ctx.lineTo(16, -120); ctx.lineTo(28, -136);
+      ctx.lineTo(30, -98); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = dark; ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-26, -100); ctx.lineTo(-23, -126); ctx.moveTo(-8, -104); ctx.lineTo(-4, -134); ctx.moveTo(12, -104); ctx.lineTo(16, -128);
+      ctx.stroke();
+    }
+
+    // tail
+    ctx.fillStyle = body;
+    ctx.beginPath(); ctx.moveTo(-30, -82);
+    ctx.quadraticCurveTo(-80, -74, -112, -40 + Math.sin(legPhase * 0.7) * 5);
+    ctx.quadraticCurveTo(-72, -46, -28, -34); ctx.closePath(); ctx.fill();
+
+    // body
+    ctx.fillStyle = body; ctx.beginPath(); ctx.ellipse(-4, -64, 44, 38, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = belly; ctx.beginPath(); ctx.ellipse(8, -52, 28, 22, 0, 0, 7); ctx.fill();
+    if (stageIdx !== 1) {
+      for (var i = 0; i < 5; i++) {
+        var sx = -40 + i * 15;
+        var sy = -64 - 38 * Math.sqrt(Math.max(0, 1 - Math.pow((sx + 4) / 44, 2)));
+        tri(sx - 6, sy + 5, sx, sy - 11, sx + 6, sy + 5, dark);
+      }
+    }
+
+    leg(0, body);
+
+    // head
+    if (stageIdx === 2) {
+      hornedHead(body, dark, belly, mouth);
+    } else {
+      ctx.fillStyle = body; ctx.beginPath(); ctx.ellipse(22, -92, 26, 30, 0, 0, 7); ctx.fill();
+      if (stageIdx === 1) toothyHead(112, -132, body, dark, mouth);
+      else toothyHead(86, -140, body, dark, mouth);
+    }
+
+    // small arm with claws
+    ctx.strokeStyle = body; ctx.lineWidth = 9;
+    ctx.beginPath(); ctx.moveTo(28, -68); ctx.lineTo(46, -56); ctx.stroke();
+    ctx.strokeStyle = COL.ink; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(48, -58); ctx.lineTo(56, -54); ctx.moveTo(47, -53); ctx.lineTo(55, -48); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawBanner() {
+    if (!banner) return;
+    var a = Math.min(1, banner.t * 2);
+    var pop = 1 + Math.max(0, banner.t - 2.0) * 1.2;
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.translate(W / 2, 120); ctx.scale(pop, pop);
+    ctx.font = '800 36px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    var w = ctx.measureText(banner.txt).width + 56, h = 64, r = 20;
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = COL.ink; ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(-w / 2 + r, -h / 2); ctx.arcTo(w / 2, -h / 2, w / 2, h / 2, r);
+    ctx.arcTo(w / 2, h / 2, -w / 2, h / 2, r); ctx.arcTo(-w / 2, h / 2, -w / 2, -h / 2, r);
+    ctx.arcTo(-w / 2, -h / 2, w / 2, -h / 2, r); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = STAGES[stageIdx].c.dark; ctx.fillText(banner.txt, 0, 3);
+    ctx.restore();
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    drawBackground();
+    for (var i = 0; i < objs.length; i++) {
+      var o = objs[i];
+      if (o.t === 'rock') drawRock(o.x, o.k); else drawEgg(o.x, o.y, o.gold);
+    }
+    drawDino();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.font = '800 38px ' + FONT;
+    for (var j = 0; j < texts.length; j++) {
+      var t = texts[j];
+      ctx.globalAlpha = Math.max(0, Math.min(1, t.life * 2));
+      ctx.lineWidth = 6; ctx.strokeStyle = '#ffffff'; ctx.strokeText(t.txt, t.x, t.y);
+      ctx.fillStyle = t.col; ctx.fillText(t.txt, t.x, t.y);
+    }
+    ctx.globalAlpha = 1;
+    drawBanner();
+  }
+
+  var last = 0;
+  function frame(ts) {
+    var dt = Math.min(0.033, (ts - last) / 1000 || 0);
+    last = ts;
+    update(dt);
+    draw();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+
+</body>
+</html>
